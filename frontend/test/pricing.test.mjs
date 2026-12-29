@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { price } from "../lib/pricing.js";
+const base = { miles: 1000, truck: "dry_van", drivers: 1, fuelPrice: 4.786, datRpm: 3, offer: null, weightLb: 35000 };
+test("market baseline", () => { const r = price(base); assert.equal(r.target.total, 3000); assert.equal(r.open.total, 3300); assert.equal(r.min.total, 2790); });
+test("opening ask never falls below a strong broker offer", () => { const r = price({ ...base, offer: 3400 }); assert.ok(r.open.total >= 3502); assert.equal(r.verdict.level, "good"); });
+test("low offer gets a counter above the offer", () => { const r = price({ ...base, offer: 1500 }); assert.equal(r.verdict.level, "low"); assert.ok(r.verdict.counter > 1500); });
+test("heavy load reduces estimated MPG and raises fuel cost", () => { const a = price(base); const b = price({ ...base, weightLb: 45000 }); assert.ok(b.effectiveMpg < a.effectiveMpg); assert.ok(b.expenses.fuel > a.expenses.fuel); });
+test("reefer has estimated equipment cost without market data", () => { const r = price({ ...base, truck: "reefer", datRpm: null }); assert.equal(r.available, true); assert.ok(r.expenses.equipment > 0); });
+test("team driver without DAT has no supported cost model", () => { assert.equal(price({ ...base, drivers: 2, datRpm: null }).available, false); });
+test("invalid offer is ignored", () => { assert.equal(price({ ...base, offer: 0 }).verdict, null); });
